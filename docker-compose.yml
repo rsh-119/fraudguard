@@ -1,0 +1,94 @@
+# FraudGuard Phase 2 — full stack. Bring up with:  docker compose up -d --build
+# Then:  curl -X POST http://localhost:8000/score -H "Content-Type: application/json" \
+#          -d '{"card_id":"card_A","amount":500,"merchant":"Store","lat":40.71,"lon":-74.00,"ts":"2026-07-16T22:00:00Z"}'
+name: fraudguard
+
+services:
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: fraudguard
+      POSTGRES_PASSWORD: fraudguard
+      POSTGRES_DB: fraudguard
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fraudguard"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # MLflow tracking UI (http://localhost:5000). Reuses the API image, different command.
+  # Backed by the existing sqlite store + mlruns artifacts, bind-mounted from the repo.
+  mlflow:
+    build: .
+    user: root  # needs write to the bind-mounted mlflow.db / mlruns
+    command: >
+      mlflow server
+      --backend-store-uri sqlite:////app/mlflow.db
+      --default-artifact-root /app/mlruns
+      --host 0.0.0.0 --port 5000
+    ports: ["5000:5000"]
+    volumes:
+      - ./mlruns:/app/mlruns
+      - ./mlflow.db:/app/mlflow.db
+    # mlflow reuses the api image, so WITHOUT this it inherits the Dockerfile's HEALTHCHECK
+    # (curl :8000/health) and can never pass. Point it at mlflow's own /health on :5000.
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  api:
+    build: .
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql+psycopg2://fraudguard:fraudguard@postgres:5432/fraudguard
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MODEL_NAME: fraudguard
+      MODEL_VERSION: latest
+      # Load the mounted local mlruns model FIRST so startup doesn't block on the MLflow
+      # server booting (registry/run lookups otherwise hit a ~90s retry storm). The trained
+      # model is bind-mounted read-only below.
+      PREFER_LOCAL_MODEL: "true"
+      REVIEW_THRESHOLD: "0.30"
+      DECLINE_THRESHOLD: "0.70"
+      APP_ENV: development
+      LOG_LEVEL: INFO
+    ports: ["8000:8000"]
+    # The trained model is loaded from the mounted mlruns via the local-dir fallback,
+    # so the API does not depend on the mlflow server being up to serve /score.
+    volumes:
+      - ./mlruns:/app/mlruns:ro
+    # Explicit healthcheck so orchestration (Compose/K8s) can gate traffic on readiness.
+    # start_period covers model load + SHAP explainer build at startup (fail-fast); curl is
+    # in the image (see Dockerfile). /health is open (no auth).
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      # ~50s cold start (model load + SHAP explainer build + mlflow/shap/xgboost imports),
+      # so give a comfortable grace window before failures count — avoids a false-unhealthy
+      # blip on slower hosts. Failures during start_period don't mark the container down.
+      start_period: 90s
+
+volumes:
+  pgdata:

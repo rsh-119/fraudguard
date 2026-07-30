@@ -1,0 +1,18 @@
+# Keep the build context small & the image clean.
+venv/
+.git/
+.gitignore
+__pycache__/
+**/__pycache__/
+*.pyc
+notebooks/
+tests/
+# Raw training CSVs are large and NOT needed to serve (the API loads a trained model).
+ml/data/raw/
+# mlruns + mlflow.db are mounted at runtime, not baked into the image.
+mlruns/
+mlflow.db
+# Local env / docs
+.env
+scratchpad/
+*.md

@@ -25,12 +25,22 @@ def load_and_prepare(csv_path: str) -> pd.DataFrame:
     # Card ID as string (avoid float precision issues)
     df["card_id"] = df["cc_num"].astype(str)
     
-    # Map state to 'country' (this dataset is all US, so state = region)
+    # Map state to 'country' (this dataset is all US, so state = region).
+    # NOTE: `state` is the cardholder's HOME state (constant per card), so the
+    # is_new_country feature stays ~0 on this dataset. Activating it would require
+    # deriving region from merchant coords (reverse geocoding) — out of scope here.
     df["country"] = df["state"]
-    
+
+    # Transaction location = MERCHANT location (where the card was actually used).
+    # The raw lat/long are the cardholder's HOME address (constant per card) and
+    # therefore give zero geo signal. merch_lat/merch_long vary per transaction and
+    # power the impossible-travel features (geo_distance_from_last, speed_kmh).
+    df["lat"] = df["merch_lat"]
+    df["long"] = df["merch_long"]
+
     # Keep only columns we need; drop identifiers
     # Keep: ts, card_id, amt, merchant, category, lat, long, country, is_fraud
-    keep_cols = ["ts", "card_id", "amt", "merchant", "category", 
+    keep_cols = ["ts", "card_id", "amt", "merchant", "category",
                  "lat", "long", "country", "is_fraud"]
     df = df[keep_cols]
     

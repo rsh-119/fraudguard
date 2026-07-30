@@ -1,0 +1,49 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# ---- Virtual environments ----
+venv/
+.venv/
+env/
+ENV/
+
+# ---- Packaging / build ----
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# ---- Test / lint / type caches ----
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.cache/
+
+# ---- Secrets / local env (keep the template) ----
+.env
+.env.*
+!.env.example
+
+# ---- IDE / editor ----
+.vscode/
+.idea/
+*.swp
+*~
+
+# ---- OS ----
+.DS_Store
+Thumbs.db
+
+# ---- ML artifacts (regenerable via `python ml/train.py`) ----
+# MLflow run store + backend DB: large binary model blobs; reproducible from training.
+# Kept on disk for the docker-compose mount, just not committed.
+mlruns/
+mlflow.db
+
+# ---- Raw datasets (large; download the Sparkov CSVs separately) ----
+ml/data/raw/*.csv
