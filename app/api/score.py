@@ -76,6 +76,7 @@ async def score(
         decision=decision,
         latency_ms=latency_ms,
         model_version=model.version,
+        amount=txn.amount,   # logged as a coarse bucket (PII rule), never the exact value
     )
     observe_score(decision, latency_ms / 1000)
 

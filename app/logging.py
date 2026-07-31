@@ -117,22 +117,22 @@ def log_request(
     decision: str,
     latency_ms: float,
     model_version: str,
+    amount: float | None = None,
     level: int = logging.INFO,
 ) -> None:
     """Emit one structured line for a scored request.
 
-    card_id is HASHED and the amount is never included — the two PII rules, enforced here
-    so every /score call logs safely by construction.
+    card_id is HASHED and the amount is BUCKETED (never exact) — the two PII rules, enforced
+    here so every /score call logs safely by construction.
     """
     set_request_id(request_id)
-    get_logger().log(
-        level,
-        "score",
-        extra={
-            "card_id_hash": hash_card_id(card_id),
-            "fraud_score": round(float(fraud_score), 4),
-            "decision": decision,
-            "latency_ms": round(float(latency_ms), 2),
-            "model_version": model_version,
-        },
-    )
+    fields = {
+        "card_id_hash": hash_card_id(card_id),
+        "fraud_score": round(float(fraud_score), 4),
+        "decision": decision,
+        "latency_ms": round(float(latency_ms), 2),
+        "model_version": model_version,
+    }
+    if amount is not None:
+        fields["amount_bucket"] = bucket_amount(amount)  # coarse band, never the exact value
+    get_logger().log(level, "score", extra=fields)

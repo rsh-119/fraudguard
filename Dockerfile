@@ -20,6 +20,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # mlruns + mlflow.db are mounted at runtime (see docker-compose.yml).
 COPY app ./app
 COPY ml ./ml
+COPY ui ./ui
 
 # Run as non-root.
 RUN useradd --create-home --uid 10001 appuser && chown -R appuser:appuser /app

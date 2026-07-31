@@ -106,6 +106,8 @@ Index("ix_transactions_reviewed", transactions.c.reviewed)
 #  - sort candidates by risk (ORDER BY fraud_score DESC) — fraud_score lives on decisions,
 #    which the review query joins to transactions on txn_id.
 Index("ix_decisions_fraud_score", decisions.c.fraud_score.desc())
+#  - a card's recent history newest-first (card-activity analytics + Phase 4 feature replay).
+Index("ix_transactions_card_created", transactions.c.card_id, transactions.c.created_at.desc())
 
 _engine = None
 

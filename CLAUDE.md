@@ -198,6 +198,39 @@ little signal. Activating `is_new_country` would need region derived from mercha
   stale reference) and an `admin_env` fixture (throwaway SQLite for `/admin/*` integration
   tests). `tests/fakes.py` has an in-memory `FakeRedis` used by parity + API tests.
 
+## Known limitations (pre-production)
+
+- **No model registry / versioning yet.** Models carry a source tag (`local:m-<id>` /
+  `run:<id>`), not a promoted registry version. Phase 4 adds an MLflow Model Registry with
+  version/stage promotion.
+- **No canary / gradual rollout.** A new model goes fully live on restart (all-or-nothing);
+  no shadow or percentage rollout. Planned for Phase 4.
+- **Redis has no auth / TLS** (dev wiring: `redis://…`, no password). Add an ACL + TLS before prod.
+- **SHAP runs on the hot path.** p50 ≈ 5 ms / p95 ≈ 10 ms, but a cold-start burst can push
+  p99 to ~100–300 ms (GIL contention). Monitored via `score_latency_seconds`; alert if p95 >
+  `shap_latency_slo_ms` (default 50). Phase 4 can move SHAP off the hot path if needed.
+- **CORS is `*`** and analyst self-registration is open — dev conveniences to lock down per-environment.
+
+## Audit status (senior review, 2026-07-31)
+
+Seven-item production audit — all resolved or deliberately deferred:
+
+- **#1 Connection pool** ✅ `pool_size=10, max_overflow=20, pool_recycle=3600, pool_pre_ping=True`
+  (Postgres branch; SQLite skips the pool args its pool class rejects).
+- **#2 API healthcheck** ✅ in `docker-compose.yml` (`start_period=90s`, widened from 60s to cover
+  the ~50 s cold start). `mlflow` also has its own `:5000/health` check.
+- **#3 JSONB** ✅ `top_features = JSON().with_variant(JSONB, "postgresql")` — jsonb on Postgres,
+  JSON on SQLite tests.
+- **#4 File reorganization** ⏸️ **DEFERRED to Phase 4.** Layout is flat (`app/db.py`, `app/crud/*`,
+  `app/api/admin_*.py`) rather than nested (`app/db/{models,session,crud}`, `app/api/admin/*`).
+  Functional; naming only.
+- **#5 FastAPI lifespan** ✅ `@asynccontextmanager` — no `@app.on_event`.
+- **#6 ZRANGE docstring** ✅ `feature_store.py` describes the single ZRANGE read (not ZCOUNT).
+- **#7 SHAP latency doc + SLO knob** ✅ `model.py` docstring + `shap_latency_slo_ms` config.
+
+Also fixed in this pass: `/score` log now includes a bucketed `amount_bucket` (PII-safe),
+feature-store key TTL raised to 48h, and a `(card_id, created_at DESC)` index added.
+
 ## Environment / how to run
 
 - Python 3.13 virtualenv in `venv/`.

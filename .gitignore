@@ -47,3 +47,6 @@ mlflow.db
 
 # ---- Raw datasets (large; download the Sparkov CSVs separately) ----
 ml/data/raw/*.csv
+
+# ---- Local machine-specific compose override (ports etc.) ----
+docker-compose.override.yml

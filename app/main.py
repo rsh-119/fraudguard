@@ -122,6 +122,23 @@ def create_app() -> FastAPI:
     app.include_router(admin_feedback.router)   # /admin/feedback/*
     app.include_router(admin_analytics.router)  # /admin/analytics/*
     logger.info("Admin endpoints ready")
+
+    # --- Static UI console (same-origin at /ui, so it needs no CORS; "/" redirects there) ---
+    import os
+
+    ui_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "ui")
+    if os.path.isdir(ui_dir):
+        from fastapi.responses import RedirectResponse
+        from fastapi.staticfiles import StaticFiles
+
+        app.mount("/ui", StaticFiles(directory=ui_dir, html=True), name="ui")
+
+        @app.get("/", include_in_schema=False)
+        def root() -> RedirectResponse:
+            return RedirectResponse(url="/ui/")
+
+        logger.info("UI console mounted at /ui")
+
     return app
 
 

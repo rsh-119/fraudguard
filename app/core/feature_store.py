@@ -38,8 +38,9 @@ from ml.features import CardState, Transaction, compute_features
 _ONE_MIN = 60
 _ONE_HOUR = 3_600
 _ONE_DAY = 86_400
-# Keys live a little past the largest window so idle cards evict themselves.
-_KEY_TTL = _ONE_DAY + _ONE_HOUR
+# Keys live to 48h — comfortably past the largest (24h) feature window so an active card's
+# history is never evicted mid-window, while idle cards still free their memory within 2 days.
+_KEY_TTL = 2 * _ONE_DAY
 
 # Unit-separator: won't appear in merchant names or numeric fields, so member parsing
 # is unambiguous.

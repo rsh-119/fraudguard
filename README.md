@@ -11,6 +11,10 @@ features can never silently diverge.
   online feature store, Postgres audit trail, and Prometheus metrics.
 - **Phase 3 — Analyst admin:** JWT-authenticated `/admin/*` API — review queue, feedback
   labeling, and ops analytics.
+- **Web console:** a single-page dashboard served by the API at `/ui` — score transactions,
+  watch live traffic stream through the model, triage the review queue, and view analytics.
+
+![FraudGuard console](docs/console.png)
 
 ## Architecture at a glance
 
@@ -69,7 +73,7 @@ docker compose ps                  # api should read "healthy"
 curl http://localhost:8000/health
 ```
 
-Services: **API** http://localhost:8000 · **MLflow UI** http://localhost:5000 · Postgres :5432 · Redis :6379
+Services: **Console** http://localhost:8000/ui/ · **API** http://localhost:8000 · **API docs** http://localhost:8000/docs · **MLflow UI** http://localhost:5000 · Postgres :5432 · Redis :6379
 
 Stop it with `docker compose down` (add `-v` to also drop the Postgres volume).
 
@@ -77,6 +81,23 @@ Stop it with `docker compose down` (add `-v` to also drop the Postgres volume).
 > stop that project or add a `docker-compose.override.yml` remapping the published ports
 > (e.g. `8001:8000`, `5433:5432`) — the containers talk over the internal network, so
 > `DATABASE_URL`/`REDIS_URL` don't change.
+
+## Web console
+
+The friendliest way to explore everything — open **http://localhost:8000/ui/** in a browser
+(the root `/` redirects there). It's a single self-contained page served by the API itself
+(no build step, no CORS), with six tabs:
+
+- **Overview** — what the console does, with links into each section.
+- **Score** — submit one transaction and see the decision, fraud score, and top SHAP reasons.
+- **Live** — stream synthetic traffic through the real `/score` at 2–20 txns/sec and watch
+  decisions, throughput, and latency update in real time.
+- **Review Queue** — the riskiest flagged transactions (PII-masked); mark reviewed, label
+  fraud/legit. *(sign-in required)*
+- **Analytics** — flagged rate by merchant and hour, card activity, model metrics. *(sign-in)*
+- **Account** — analyst register/login and API-host configuration.
+
+To use the sign-in tabs: **Account → Register → Log in** (any email + an 8-char password).
 
 ## Using the API
 
